@@ -363,5 +363,5 @@ export async function demarrer(etat) {
     b.onclick = () => { ouvrir(); if (etat && etat.id && etat.mode === 'jour') { J.mode = 'jour'; J.liste = etat.liste || []; phase(etat.id); } else phase(journee()); Object.assign(rig, rig.but); rig.d *= 1.2; };
     $('#choisir').disabled = false; $('#choisir').onclick = () => { ouvrir(); tableau(); };
     if (!window.__arret) requestAnimationFrame(boucle); else rendu.render(scene, cam);
-  } catch (e) { console.error(e); $('#erreur').hidden = false; $('#erreur').textContent = 'Le jeu n\'a pas pu se charger. Vérifie la connexion, puis recharge la page.'; $('#barre').hidden = true; }
+  } catch (e) { console.error(e); $('#erreur').hidden = false; $('#erreur').textContent = /WebGL/i.test(e.message) ? 'Ce navigateur ne peut pas afficher la 3D. Essaie avec Chrome ou Safari à jour, ou sur un autre appareil.' : 'Le jeu n\'a pas pu se charger. Vérifie la connexion, puis recharge la page.'; $('#barre').hidden = true; }
 }

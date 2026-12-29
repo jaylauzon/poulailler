@@ -155,7 +155,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 <script type="module">
 import { garderHorsLigne } from './js/partage.js';
 import { demarrer } from './js/jeu.js';
-await demarrer({}); garderHorsLigne();
+await demarrer({}); if (document.body.classList.contains('pret')) garderHorsLigne();
 </script>
 </body>
 </html>
