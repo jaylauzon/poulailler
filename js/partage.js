@@ -41,8 +41,15 @@ $('#envoyer').hidden = !navigator.share; for (const b of document.querySelectorA
 $('#rideau').onclick = e => { if (e.target.id === 'rideau') fermer(); }; addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#rideau').hidden) fermer(); });
 voir();
 
+// Une nouvelle version est arrivée : un toucher suffit pour l'installer.
+function proposer(w) { const b = $('#bmaj'); b.hidden = false; b.onclick = () => { b.disabled = true; dire('Mise à jour…'); navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); w.postMessage('maj'); }; }
+
 // Garde tout le jeu dans l'appareil pour jouer sans Internet, une fois la première partie prête.
 export async function garderHorsLigne() {
   if (!('serviceWorker' in navigator)) return;
-  try { await navigator.serviceWorker.register('./sw.js', { scope: './' }); await navigator.serviceWorker.ready; document.documentElement.dataset.horsligne = 'oui'; $('#pretligne').hidden = false; navigator.storage?.persist?.(); } catch (e) { console.warn('Mode sans Internet indisponible', e); }
+  try {
+    const r = await navigator.serviceWorker.register('./sw.js', { scope: './' }), pret = w => { if (navigator.serviceWorker.controller) proposer(w); };
+    if (r.waiting) pret(r.waiting); r.addEventListener('updatefound', () => { const w = r.installing; w && w.addEventListener('statechange', () => { if (w.state === 'installed') pret(w); }); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => { }); });
+    await navigator.serviceWorker.ready; document.documentElement.dataset.horsligne = 'oui'; $('#pretligne').hidden = false; navigator.storage?.persist?.(); } catch (e) { console.warn('Mode sans Internet indisponible', e); }
 }

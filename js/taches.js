@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { COOP_Z, graine, creerPaille, creerOeuf, creerCrotte, creerVer, creerCoquille, creerPoussin, texBulle, ombreContact } from './monde.js';
 import * as Son from './sons.js';
 import { creerDefis } from './defis.js';
+import { creerApprendre } from './apprendre.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), mel = (a, b, t) => a + (b - a) * t, borne = (x, a, b) => Math.min(b, Math.max(a, x));
 const doux = k => k * k * (3 - 2 * k), rebond = k => k < .7 ? 1.12 * doux(k / .7) : 1 + .12 * Math.cos((k - .7) / .3 * Math.PI / 2);
@@ -188,16 +189,16 @@ export function creerTaches(C) {
   };
 
   const obstacles0 = () => { for (const o of gene) { const i = monde.obstacles.indexOf(o); if (i >= 0) monde.obstacles.splice(i, 1); } gene = []; };
-  const D = creerDefis({ ...C, anim, ajoute, ecarter, coeur, goutte, placerCoq, obstacles0 }); Object.assign(T, D);
+  const D = creerDefis({ ...C, anim, ajoute, ecarter, coeur, goutte, placerCoq, obstacles0 }); Object.assign(T, D); const E = creerApprendre({ ...C, anim, ajoute, goutte }); Object.assign(T, E); C.lieux.commun.add(gM); bulles.forEach(b => C.lieux.commun.add(b));
 
   return {
-    T, placerCoq, troupe, defis: Object.keys(D),
-    ranger(t) { anims = []; if (t && t.fin) t.fin(); C.ui.vider(); C.avant.forEach(o => { o.visible = true; }); C.pierres.visible = true; for (const o of tout) scene.remove(o); tout = []; for (const o of gene) { const i = monde.obstacles.indexOf(o); if (i >= 0) monde.obstacles.splice(i, 1); } gene = []; A.position.copy(A0.p); A.rotation.set(0, A0.r.y, 0); },
+    T, placerCoq, troupe, defis: Object.keys(D), apprendre: Object.keys(E),
+    ranger(t) { anims = []; if (t && t.fin) t.fin(); C.ui.vider(); C.avant.forEach(o => { o.visible = true; }); C.pierres.visible = true; for (const o of tout) { if (o.parent) o.parent.remove(o); o.traverse(m => { if (m.geometry && !m.isSprite) m.geometry.dispose(); }); } tout = []; for (const o of gene) { const i = monde.obstacles.indexOf(o); if (i >= 0) monde.obstacles.splice(i, 1); } gene = []; A.position.copy(A0.p); A.rotation.set(0, A0.r.y, 0); },
     maj(dt, t) {
       for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; if (!a) continue; a.t += dt / a.d; const k = Math.min(1, a.t); a.f(k); if (k >= 1) { const j = anims.indexOf(a); if (j >= 0) anims.splice(j, 1); a.fin && a.fin(); } }
       if (gouttes.length) { for (let i = gouttes.length - 1; i >= 0; i--) { const g = gouttes[i]; g.vy -= 6.5 * dt; g.x += g.vx * dt; g.y += g.vy * dt; g.z += g.vz * dt; const v = Math.min(.03, .006 + Math.abs(g.vy) * .009); if (g.y < g.fond) { o3.scale.setScalar(0); gouttes.splice(i, 1); } else o3.scale.set(.0055, v, .0055); o3.position.set(g.x, g.y, g.z); o3.updateMatrix(); gM.setMatrixAt(g.i, o3.matrix); } gM.instanceMatrix.needsUpdate = true; }
       for (const s of bulles) if (s.userData.v > 0) { s.userData.v -= dt / s.userData.t; const v = s.userData.v; if (v <= 0) { s.visible = false; continue; } s.position.y += dt * .16; s.position.x += Math.sin(t * 3 + s.userData.r * 200) * dt * .05; s.scale.setScalar(s.userData.r * 2 * Math.min(1, (1 - v) * 5) * (v < .08 ? 1.3 : 1)); s.material.opacity = v < .08 ? v / .08 : 1; }
-      suivre(dt, t);
+      if (!C.lieux.ici) suivre(dt, t);
     }
   };
 }

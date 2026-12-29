@@ -50,40 +50,48 @@ export function creerCiel(tex, renderer) {
 }
 
 // ---------- sol ----------
-export function creerSol(tex, ciel) {
+// o : { terre(x,z), haut(x,z), humide(x,z), carte, normale, ech } — sans rien, c'est la cour
+export function creerSol(tex, ciel, o = {}) {
+  const T0 = o.terre || terre, carte = o.carte || tex.terre, normale = o.normale || tex.terreN, ech = (o.ech || .55).toFixed(3);
   const N = 512, T = 16, d = new Uint8Array(N * N * 4);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = (i / N - .5) * T, z = (j / N - .5) * T, k = (j * N + i) * 4;
-    d[k] = 255 * terre(x, z); d[k + 1] = 255 * (bruit(x * .5 + 40, z * .5) * .6 + bruit(x * 2 + 7, z * 2) * .4); d[k + 3] = 255;
+    d[k] = 255 * T0(x, z); d[k + 2] = o.humide ? 255 * o.humide(x, z) : 0; d[k + 1] = 255 * (bruit(x * .5 + 40, z * .5) * .6 + bruit(x * 2 + 7, z * 2) * .4); d[k + 3] = 255;
   }
   const masque = new THREE.DataTexture(d, N, N); masque.magFilter = masque.minFilter = THREE.LinearFilter; masque.needsUpdate = true;
   const mat = new THREE.MeshStandardMaterial({ map: tex.herbe, normalMap: tex.herbeN, roughness: .95, normalScale: new THREE.Vector2(.9, .9) });
   mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, ciel.uni, { masque: { value: masque }, tMap: { value: tex.terre }, tNor: { value: tex.terreN } });
+    Object.assign(s.uniforms, ciel.uni, { masque: { value: masque }, tMap: { value: carte }, tNor: { value: normale } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvM=(modelMatrix*vec4(position,1.0)).xyz;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vM; uniform sampler2D masque,tMap,tNor; float kT;\n' + GLSL_CIEL)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vM; uniform sampler2D masque,tMap,tNor; float kT,kH;\n' + GLSL_CIEL)
       .replace('#include <map_fragment>', `
-        vec4 mq=texture2D(masque,vM.xz/${T.toFixed(1)}+0.5); kT=mq.r; if(max(abs(vM.x),abs(vM.z))>${(T / 2 - .1).toFixed(1)}) kT=0.0;
+        vec4 mq=texture2D(masque,vM.xz/${T.toFixed(1)}+0.5); kT=mq.r; kH=mq.b; if(max(abs(vM.x),abs(vM.z))>${(T / 2 - .1).toFixed(1)}) kT=kH=0.0;
         vec3 hA=texture2D(map,vMapUv).rgb, hB=texture2D(map,vMapUv*0.37+0.3).rgb; vec3 he=mix(hA,hB,0.45)*(0.62+0.5*mq.g);
-        vec3 te=texture2D(tMap,vec2(vM.x,-vM.z)*0.55).rgb*(0.82+0.3*mq.g);
+        vec3 te=texture2D(tMap,vec2(vM.x,-vM.z)*${ech}).rgb*(0.82+0.3*mq.g);
         float hT=dot(te,vec3(0.6)); kT=smoothstep(0.18,0.82,kT+(hT-0.2)*0.6*(1.0-abs(kT*2.0-1.0)));
-        diffuseColor.rgb*=mix(he,te,kT);`)
+        diffuseColor.rgb*=mix(he,te,kT)*(1.0-0.55*kH);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,0.38,kH);')
       .replace('#include <normal_fragment_maps>', `
-        vec3 mapN=mix(texture2D(normalMap,vNormalMapUv).xyz,texture2D(tNor,vec2(vM.x,-vM.z)*0.55).xyz,kT)*2.0-1.0; mapN.xy*=normalScale;
+        vec3 mapN=mix(texture2D(normalMap,vNormalMapUv).xyz,texture2D(tNor,vec2(vM.x,-vM.z)*${ech}).xyz,kT)*2.0-1.0; mapN.xy*=normalScale;
         normal=normalize(tbn*mapN);`)
       .replace('#include <opaque_fragment>', `
         float loin=smoothstep(15.0,24.0,length(vM.xz));
         if(loin>0.0){ outgoingLight=mix(outgoingLight,ciel(normalize(vM-vec3(0.0,1.75,0.0))),loin); }
         #include <opaque_fragment>`);
   };
-  const g = new THREE.CircleGeometry(39, 64); g.rotateX(-Math.PI / 2);
+  let g; if (o.haut) { // grille polaire : serrée au centre, large au loin
+    const S = 128, A = 74, q = [0, 0, 0], ix = []; for (let i = 1; i <= A; i++) { const r = i <= 60 ? i / 60 * 6.6 : 6.6 + Math.pow((i - 60) / 14, 1.8) * 32.4; for (let j = 0; j < S; j++) { const a = (j + (i % 2) * .5) / S * 6.28318; q.push(Math.cos(a) * r, 0, Math.sin(a) * r); } }
+    for (let j = 0; j < S; j++) ix.push(0, 1 + (j + 1) % S, 1 + j); for (let i = 0; i < A - 1; i++) for (let j = 0; j < S; j++) { const a = 1 + i * S + j, b = 1 + i * S + (j + 1) % S, c = a + S, e = b + S; if (i % 2) ix.push(a, b, c, b, e, c); else ix.push(a, e, c, a, b, e); }
+    for (let i = 0; i < q.length; i += 3) q[i + 1] = o.haut(q[i], q[i + 2]); g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(q.length / 3 * 2), 2)); g.setIndex(ix); g.computeVertexNormals();
+  } else { g = new THREE.CircleGeometry(39, 64); g.rotateX(-Math.PI / 2); }
   const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) * .45, -p.getZ(i) * .45);
   const m = new THREE.Mesh(g, mat); m.receiveShadow = true; return m;
 }
 
 // ---------- herbe ----------
-export function creerHerbe(max) {
+export function creerHerbe(max, o0 = {}) {
+  const T0 = o0.terre || terre, cour = !o0.terre;
   const seg = 3, pos = [], nor = [], col = [], idx = [];
   for (let i = 0; i <= seg; i++) {
     const t = i / seg, w = .5 * (1 - t * t * .96), b = t * t * .42, c = .30 + .78 * t;
@@ -109,11 +117,11 @@ export function creerHerbe(max) {
   let n = 0, essais = 0;
   while (n < max && essais++ < max * 6) {
     const loinQ = R() < .24, r = loinQ ? 7 + R() * 13 : Math.pow(R(), .60) * 7.6, t = R() * 6.2832, x = Math.cos(t) * r, z = Math.sin(t) * r + .5;
-    const k = r < 8 ? terre(x, z) : 0, q = bruit(x * 1.3 + 5, z * 1.3), e = bruit(x * .55 + 90, z * .55 + 20);
-    if (k > .24 + R() * .36 || (Math.abs(x) < .72 && Math.abs(z - COOP_Z) < 1.1) || (loinQ && z > 6)) continue;
-    const dehors = Math.max(Math.abs(x) - 3.25, -2.9 - z), bord = lisse(-.35, .7, dehors), l = loinQ ? 1.7 + r * .12 : 1 + r * .10;
+    if (o0.sauf && o0.sauf(x, z)) continue; const k = r < 8 ? T0(x, z) : 0, q = bruit(x * 1.3 + 5, z * 1.3), e = bruit(x * .55 + 90, z * .55 + 20);
+    if (k > .24 + R() * .36 || (cour && Math.abs(x) < .72 && Math.abs(z - COOP_Z) < 1.1) || (loinQ && z > 6)) continue;
+    const dehors = cour ? Math.max(Math.abs(x) - 3.25, -2.9 - z) : o0.haute ? o0.haute(x, z) : -1, bord = lisse(-.35, .7, dehors), l = loinQ ? 1.7 + r * .12 : 1 + r * .10;
     const ht = (.034 + .045 * q + .062 * R() * (.4 + q)) * (1 - k * .8) * (loinQ ? 1.5 : 1) + bord * (.05 + .16 * e * R());
-    o.position.set(x, -.006, z); o.rotation.set((R() - .5) * .6, R() * 6.2832, (R() - .5) * .45);
+    o.position.set(x, (o0.haut ? o0.haut(x, z) : 0) - .006, z); o.rotation.set((R() - .5) * .6, R() * 6.2832, (R() - .5) * .45);
     o.scale.set((.0070 + .0062 * R()) * l, ht * 1.35, ht * (.6 + 1.1 * R())); o.updateMatrix(); m.setMatrixAt(n, o.matrix);
     const sec = R() < .06 + .12 * (1 - e), v = .8 + .45 * R();
     if (sec) c.setRGB(.50 * v, .42 * v, .17 * v); else c.setRGB((.19 + .10 * e) * v, (.36 + .06 * q) * v, (.055 + .03 * R()) * v);
