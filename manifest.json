@@ -1,0 +1,41 @@
+{
+ "id": "./",
+ "name": "Le poulailler",
+ "short_name": "Poulailler",
+ "description": "Un jeu de poulailler en 3D pour les petits à partir de 4 ans.",
+ "lang": "fr-CA",
+ "start_url": "./",
+ "scope": "./",
+ "display": "fullscreen",
+ "display_override": [
+  "fullscreen",
+  "standalone"
+ ],
+ "orientation": "any",
+ "background_color": "#7d1916",
+ "theme_color": "#7d1916",
+ "categories": [
+  "games",
+  "kids"
+ ],
+ "icons": [
+  {
+   "src": "icone-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icone-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icone-masque.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
